@@ -1,0 +1,279 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoneyMate - บันทึกรายรับรายจ่าย</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #172b4d;
+}
+.container {
+  max-width: 650px;
+  margin: auto;
+  padding: 20px;
+}
+header {
+  background: #12345a;
+  color: white;
+  padding: 22px;
+  border-radius: 18px;
+  margin-bottom: 18px;
+}
+header h1 { margin: 0 0 8px; }
+.balance {
+  font-size: 32px;
+  font-weight: bold;
+  margin-top: 12px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.card, .panel {
+  background: white;
+  padding: 18px;
+  border-radius: 15px;
+  box-shadow: 0 3px 12px #0000000c;
+}
+.income { color: #159568; }
+.expense { color: #e04f5f; }
+.panel { margin-bottom: 18px; }
+h2 { font-size: 18px; margin-top: 0; }
+input, select, button {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0;
+  border: 1px solid #d5deea;
+  border-radius: 9px;
+  font-size: 15px;
+}
+button {
+  background: #1765b1;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+}
+button:hover { opacity: .9; }
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #eee;
+  padding: 12px 0;
+}
+.item small { color: #718096; display: block; }
+.delete {
+  width: auto;
+  background: #ffe8e8;
+  color: #c33;
+  padding: 7px 10px;
+}
+.empty { color: #8290a3; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>💰 MoneyMate</h1>
+  <div>ระบบบันทึกรายรับ–รายจ่าย</div>
+  <p>ยอดเงินคงเหลือ</p>
+  <div class="balance" id="balance">฿0.00</div>
+</header>
+
+<div class="cards">
+  <div class="card">
+    <div>🟢 รายรับทั้งหมด</div>
+    <h2 class="income" id="income">฿0.00</h2>
+  </div>
+  <div class="card">
+    <div>🔴 รายจ่ายทั้งหมด</div>
+    <h2 class="expense" id="expense">฿0.00</h2>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>➕ เพิ่มรายการใหม่</h2>
+
+  <form id="moneyForm">
+    <select id="type">
+      <option value="income">รายรับ</option>
+      <option value="expense">รายจ่าย</option>
+    </select>
+
+    <input id="description" type="text"
+      placeholder="ชื่อรายการ เช่น ค่าอาหาร" required>
+
+    <input id="amount" type="number"
+      placeholder="จำนวนเงิน (บาท)" min="0.01"
+      step="0.01" required>
+
+    <input id="date" type="date" required>
+
+    <button type="submit">บันทึกรายการ</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>📋 ประวัติรายการ</h2>
+  <div id="history">
+    <p class="empty">ยังไม่มีรายการ</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+let transactions = JSON.parse(
+  localStorage.getItem("moneyMateData") || "[]"
+);
+
+const form = document.getElementById("moneyForm");
+const dateInput = document.getElementById("date");
+
+function today() {
+  const d = new Date();
+  const offset = d.getTimezoneOffset();
+  return new Date(d.getTime() - offset * 60000)
+    .toISOString().slice(0, 10);
+}
+
+dateInput.value = today();
+
+function money(value) {
+  return "฿" + value.toLocaleString("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function saveData() {
+  localStorage.setItem(
+    "moneyMateData",
+    JSON.stringify(transactions)
+  );
+}
+
+function render() {
+  let income = 0;
+  let expense = 0;
+
+  transactions.forEach(item => {
+    if (item.type === "income") {
+      income += item.amount;
+    } else {
+      expense += item.amount;
+    }
+  });
+
+  document.getElementById("income").textContent =
+    money(income);
+
+  document.getElementById("expense").textContent =
+    money(expense);
+
+  document.getElementById("balance").textContent =
+    money(income - expense);
+
+  const history = document.getElementById("history");
+  history.innerHTML = "";
+
+  if (transactions.length === 0) {
+    history.innerHTML =
+      '<p class="empty">ยังไม่มีรายการ</p>';
+    return;
+  }
+
+  [...transactions].reverse().forEach(item => {
+    const row = document.createElement("div");
+    row.className = "item";
+
+    const info = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = item.description;
+
+    const date = document.createElement("small");
+    date.textContent = item.date;
+
+    info.append(name, date);
+
+    const right = document.createElement("div");
+    right.style.textAlign = "right";
+
+    const amount = document.createElement("strong");
+    amount.className =
+      item.type === "income" ? "income" : "expense";
+
+    amount.textContent =
+      (item.type === "income" ? "+" : "-") +
+      money(item.amount);
+
+    const del = document.createElement("button");
+    del.className = "delete";
+    del.textContent = "ลบ";
+
+    del.addEventListener("click", () => {
+      transactions = transactions.filter(
+        t => t.id !== item.id
+      );
+      saveData();
+      render();
+    });
+
+    right.append(amount, del);
+    row.append(info, right);
+    history.appendChild(row);
+  });
+}
+
+form.addEventListener("submit", function(event) {
+  event.preventDefault();
+
+  const description =
+    document.getElementById("description").value.trim();
+
+  const amount =
+    Number(document.getElementById("amount").value);
+
+  const type =
+    document.getElementById("type").value;
+
+  const date = dateInput.value;
+
+  if (!description || !Number.isFinite(amount) ||
+      amount <= 0 || !date) {
+    alert("กรุณากรอกข้อมูลให้ถูกต้อง");
+    return;
+  }
+
+  transactions.push({
+    id: Date.now() + Math.random(),
+    description,
+    amount,
+    type,
+    date
+  });
+
+  saveData();
+  render();
+
+  form.reset();
+  dateInput.value = today();
+
+  alert("บันทึกรายการสำเร็จ!");
+});
+
+render();
+</script>
+</body>
+</html>
